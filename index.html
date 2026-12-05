@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><title>홍시 · Focus Timer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf8f4;color:#302520;font:16px -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}main{max-width:1100px;margin:auto;padding:24px 5vw;text-align:center}header{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid #d8d2ca;padding-bottom:12px}h1{margin:0;font-size:24px;letter-spacing:-2px}header span{font:italic 18px Georgia,serif}.dial{width:50vh;height:50vh;max-width:80vw;max-height:80vw;border-radius:50%;position:relative;margin:5vh auto 3vh;background:#f7cabc;box-shadow:0 10px 38px rgba(239,68,37,.16)}.face{position:absolute;inset:0;top:0;bottom:0;left:0;right:0;overflow:hidden;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffc7ab,#ef886f 75%,#d76759)}.ink{position:absolute;bottom:0;width:100%;height:100%;background:radial-gradient(ellipse at 30% 15%,#ff7845,#fa3829 50%,#c02136 85%,#9d2038);transition:height .6s}.dial:after{content:"";position:absolute;inset:0;top:0;bottom:0;left:0;right:0;border-radius:50%;box-shadow:inset 0 0 20px rgba(255,206,173,.38);pointer-events:none}#clock{font:normal 64px/1 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:-3px}#state{margin:10px 0 20px;color:#6b564e}button{cursor:pointer;font:inherit;color:inherit;background:transparent;border:1px solid #bfb4aa;border-radius:40px;padding:11px 22px;margin:3px}button[aria-pressed=true]{background:#362820;color:white;border-color:#362820}.actions button{font-size:14px;border:0;text-decoration:underline;padding:10px}button:disabled{opacity:.4} @media(max-height:650px){.dial{width:40vh;height:40vh;margin:2vh auto}#clock{font-size:48px}}
+.dial{display:block;padding:0;border:0;overflow:hidden;-webkit-appearance:none}.dial svg{display:block;width:100%;height:100%}#toggle{width:44px;height:44px;padding:12px;border:0;margin:4px auto 12px}#toggle svg{display:block;width:20px;height:20px}</style><main><header><h1>홍시</h1><span>Focus Timer</span></header><button class="dial" id="fruit" aria-label="시작"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="blush" cx="31%" cy="24%" r="85%"><stop stop-color="#ffd1ad"/><stop offset=".65" stop-color="#ef987d"/><stop offset="1" stop-color="#d87868"/></radialGradient><radialGradient id="red" cx="31%" cy="24%" r="85%"><stop stop-color="#ff8653"/><stop offset=".55" stop-color="#fb402d"/><stop offset="1" stop-color="#b62638"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#blush)"/><path id="sector" fill="url(#red)"/></svg></button><div id="clock"></div><button id="toggle" aria-label="시작"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="symbol" fill="currentColor"/></svg></button><div><button id="short">25분</button><button id="long">60분</button></div><div class="actions"><button id="reset">초기화</button></div></main>
+<script>
+(function(){
+'use strict';
+function el(id){return document.getElementById(id);}
+var duration=1500000,left=duration,end=0,mode='ready',key='hongsi-v1';
+try {
+ var s=JSON.parse(localStorage.getItem(key));
+ if(s && (s.duration===1500000 || s.duration===3600000) && ['ready','run','pause','done'].indexOf(s.mode)>=0 && isFinite(s.left) && isFinite(s.end)){
+ duration=s.duration;left=s.left;end=s.end;mode=s.mode;
+ }
+} catch(e){}
+function save(){try{localStorage.setItem(key,JSON.stringify({duration:duration,left:left,end:end,mode:mode}));}catch(e){}}
+function render(){
+ if(mode==='run'){left=Math.max(0,Math.min(duration,end-Date.now()));if(!left){mode='done';save();}}
+ var sec=Math.ceil(left/1000), label={ready:'시간을 선택하면 시작해요',run:'집중 중',pause:'잠시 멈춤',done:'집중을 마쳤어요'};
+ el('clock').textContent=('0'+Math.floor(sec/60)).slice(-2)+':'+('0'+sec%60).slice(-2);
+ var progress=1-left/duration, angle=2*Math.PI*progress;
+ var sector=progress===0?'':('M50 50 L50 0 A50 50 0 '+(progress>.5?1:0)+' 1 '+(50+50*Math.sin(angle))+' '+(50-50*Math.cos(angle))+' Z');
+ if(mode==='ready'||progress===1)sector='M50 0 A50 50 0 1 1 50 100 A50 50 0 1 1 50 0 Z';
+ el('sector').setAttribute('d',sector);
+ el('symbol').setAttribute('d',mode==='run'?'M5 4h5v16H5z M14 4h5v16h-5z':'M6 3l15 9-15 9z');
+ var action=mode==='run'?'일시정지':mode==='pause'?'이어가기':'시작';
+ el('toggle').setAttribute('aria-label',action);
+ el('fruit').setAttribute('aria-label','홍시 · '+action);
+ el('short').setAttribute('aria-pressed',duration===1500000);
+ el('long').setAttribute('aria-pressed',duration===3600000);
+ el('reset').disabled=mode==='ready';
+}
+function start(ms){duration=ms;left=ms;end=Date.now()+ms;mode='run';save();render();}
+function select(ms){if(duration===ms)return;duration=left=ms;end=0;mode='ready';save();render();}
+el('short').onclick=function(){select(1500000);};
+el('long').onclick=function(){select(3600000);};
+el('fruit').onclick=el('toggle').onclick=function(){render();if(mode==='run'){mode='pause';}else if(mode==='pause'){end=Date.now()+left;mode='run';}else{start(duration);return;}save();render();};
+el('reset').onclick=function(){mode='ready';left=duration;end=0;save();render();};
+render();setInterval(render,1000);document.addEventListener('visibilitychange',render);
+}());
+</script></html>
